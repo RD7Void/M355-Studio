@@ -21,6 +21,21 @@ Use this skill to recreate, customize, or adapt **M355 Studio** (originally crea
   - `src/original.rs` — Legacy skin UI (`--original`) and shared `Panel`, `Settings`, and `LocalMacro` state.
   - `build.rs` — Compiles `m355.ico` into the Windows PE icon resource using `rc.exe`.
 
+## Reverse Engineering & Decompilation Methodology
+
+When adapting this skill to a new mouse or verifying firmware commands, follow the exact pipeline used to reconstruct the Marvo M355 driver:
+
+1. **Static Binary Analysis (REA + Ghidra 12.2):**
+   - Inspect the vendor PE32 executable (`Gaming Mouse 2.0.exe`, `2,212,864` bytes, SHA-256 `9390666451526cf7f6c06f7ce57ba9d3a29c4b40b8faec39befbf4deeaef82ed`).
+   - Trace imports `HidD_GetFeature`, `HidD_SetFeature` (IAT `0x005861E4`), `HidP_GetCaps`, and `SystemParametersInfoW` (`0x00415A82` / `0x00415A99`).
+   - Decompile the apply path (`0x00412F20`), block writer (`0x0040CE50`), block reader (`0x0040CD50`), transfer init (`0x0041AF60`), and completion handlers (`0x004159AE` / `0x004159E2`).
+2. **Dynamic HID Capture (Frida):**
+   - Hook `HidD_GetFeature` / `HidD_SetFeature` on `mi_01&col04` while toggling one setting at a time (polling rate, DPI stage, fire speed, single button) and diff the 8-byte blocks (`0x08`, `0x10`, `0x18`).
+   - Validate every write in Rust with mandatory read-back verification and automatic restore of the original block on mismatch.
+3. **Resource & Macro Extraction:**
+   - Extract the PE icon resource (`159` -> `m355.ico`) and parse vendor UI coordinates/strings from `skins/INI_EN/skin_main_en.ini` and `skins/config/config.ini`.
+   - Decode `skins/INI_EN/macro/PUBG.dat`: each macro line encodes `1861` bytes as 3-digit decimal triplets — bytes `0..64` are the UTF-16LE macro name, and 8-byte event records starting at offset `80` encode key/mouse state (`1`=Down, `2`=Up), Win32 VK (`240`=LeftClick, `241`=RightClick, `160`=LShift, ASCII/VK keys), and delay in ms.
+
 ## Hardware Protocol Reference (Marvo M355 — `30FA:1340`)
 
 - **HID Feature Collection:** `mi_01&col04`, 8-byte reports with Report ID `0x07`.

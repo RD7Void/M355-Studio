@@ -28,7 +28,7 @@ Sou fã da **Marvo** e criei o **M355 Studio** porque queria atualizar e moderni
 ## Preview da Interface
 
 <div align="center">
-  <img src="assets/studio-preview.jpg" alt="M355 Studio Interface" width="820" />
+  <img src="assets/studio-preview.png" alt="M355 Studio — Interface Real" width="860" />
 </div>
 
 <br />
@@ -98,6 +98,10 @@ cargo build --release
 O executável será gerado em `target\release\m355-studio.exe`.
 
 ---
+
+## Usar como Skill
+
+Este repositório também inclui um arquivo [`SKILL.md`](SKILL.md) completo (`m355-studio-builder`), permitindo que agentes de IA recriem, estendam ou adaptem o **M355 Studio** e o protocolo HID do Marvo M355 automaticamente.
 
 ## Créditos
 

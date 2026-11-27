@@ -330,6 +330,8 @@ pub struct Modern {
     prefs: AppPrefs,
     show_welcome: bool,
     dwm_rounded: bool,
+    screenshot_out: Option<String>,
+    screenshot_frames: u32,
 }
 
 impl Modern {
@@ -473,7 +475,14 @@ impl Modern {
             });
 
         let prefs = load_prefs();
-        let show_welcome = !prefs.welcomed;
+        let mut args = std::env::args();
+        let mut screenshot_out = None;
+        while let Some(arg) = args.next() {
+            if arg == "--screenshot" {
+                screenshot_out = args.next();
+            }
+        }
+        let show_welcome = screenshot_out.is_none() && !prefs.welcomed;
 
         Self {
             panel,
@@ -508,6 +517,8 @@ impl Modern {
             prefs,
             show_welcome,
             dwm_rounded: false,
+            screenshot_out,
+            screenshot_frames: 0,
         }
     }
 
@@ -3696,6 +3707,37 @@ impl eframe::App for Modern {
 
         // Paint crimson Arc Cursor overlay on top of everything
         self.paint_arc_cursor(ctx);
+
+        // Optional automated real-framebuffer screenshot capture (`--screenshot <path>`)
+        if let Some(out_path) = self.screenshot_out.clone() {
+            let mut captured = None;
+            ctx.input(|i| {
+                for ev in &i.events {
+                    if let egui::Event::Screenshot { image, .. } = ev {
+                        captured = Some(image.clone());
+                    }
+                }
+            });
+            if let Some(img) = captured {
+                let [w, h] = img.size;
+                let mut raw = Vec::with_capacity(w * h * 4);
+                for px in &img.pixels {
+                    raw.extend_from_slice(&px.to_array());
+                }
+                if let Some(buf) = image::RgbaImage::from_raw(w as u32, h as u32, raw) {
+                    let _ = buf.save(&out_path);
+                }
+                self.screenshot_out = None;
+                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            } else {
+                self.screenshot_frames += 1;
+                if self.screenshot_frames == 28 {
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(
+                        egui::UserData::default(),
+                    ));
+                }
+            }
+        }
     }
 }
 
